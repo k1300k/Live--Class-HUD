@@ -1,0 +1,171 @@
+---
+alwaysApply: true
+Cursor AI는 \*\*'컨텍스트(문맥)'\*\*를 얼마나 잘 주입하느냐에 따라 결과물의 퀄리티가 천지차이로 갈립니다.
+
+단순한 기능 명세를 넘어, **Cursor가 코드를 짤 때 참고할 수 있는 '프로젝트 룰(Rules)'과 '데이터 구조', '파일 트리'까지 포함된 개발자 친화적 PRD**를 작성해 드립니다.
+
+이 내용을 복사해서 Cursor의 **Composer(단축키: Cmd+I 또는 Ctrl+I)** 모드나 **Chat**에 붙여넣으면, 시니어 개발자가 세팅해 놓은 것처럼 즉시 개발을 시작할 수 있습니다.
+
+-----
+
+# 📁 Cursor AI Master PRD: Project Class-Sync
+
+## 1\. 프로젝트 헌장 (Project Context)
+
+  * **서비스명:** Class-Sync (Zoom 강의 보조 인터랙션 보드)
+  * **목표:** 온라인 강의 중 수강생의 실시간 상태(이해도, 집중도)를 시각화하고, 익명 피드백을 통해 상호작용을 극대화한다.
+  * **핵심 경험:**
+    1.  **Frictionless:** 로그인 없이 URL과 닉네임만으로 3초 안에 입장.
+    2.  **Live:** 모든 반응(클릭, 타이핑)이 0.1초 내에 강의실 전체에 공유.
+    3.  **Gamification:** 신호등, 집중력 버튼 등 게임 요소를 도입해 지루함 탈피.
+
+## 2\. 기술 스택 (Tech Stack Guidelines)
+
+Cursor가 이 기준을 엄격히 따르도록 지시합니다.
+
+  * **Framework:** Next.js 14+ (App Router, TypeScript)
+  * **Styling:** Tailwind CSS + **Shadcn UI** (빠른 컴포넌트 개발을 위해 필수)
+  * **Backend & DB:** **Supabase** (PostgreSQL)
+      * *이유:* 별도 백엔드 코드 없이 `supabase-js` 클라이언트만으로 실시간 구독(Realtime Subscription) 구현이 가장 쉽기 때문.
+  * **State Management:** Zustand (가볍고 직관적)
+  * **Icons:** Lucide React
+
+## 3\. 데이터베이스 스키마 (Supabase SQL)
+
+이 SQL 문을 Cursor에게 주면, Typescript 인터페이스까지 자동으로 생성해줍니다.
+
+```sql
+-- 1. 강의실 (Rooms)
+CREATE TABLE rooms (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  room_code TEXT UNIQUE NOT NULL, -- 접속용 짧은 코드 (예: AB12)
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  host_id TEXT, -- 강사 브라우저 ID
+  is_active BOOLEAN DEFAULT TRUE
+);
+
+-- 2. 참여자 (Participants)
+CREATE TABLE participants (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  room_id UUID REFERENCES rooms(id) ON DELETE CASCADE,
+  nickname TEXT NOT NULL,
+  status TEXT DEFAULT 'green', -- 'green'(이해됨), 'yellow'(애매함), 'red'(모름)
+  last_heartbeat TIMESTAMPTZ DEFAULT NOW(), -- 생존 신고용
+  focus_score INT DEFAULT 100 -- 집중도 점수
+);
+
+-- 3. 피드백 보드 (Stickies)
+CREATE TABLE stickies (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  room_id UUID REFERENCES rooms(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  category TEXT DEFAULT 'question', -- 'question', 'chat', 'feedback'
+  x_position INT DEFAULT 0, -- (선택사항) 보드 내 좌표
+  y_position INT DEFAULT 0,
+  likes INT DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+```
+
+## 4\. 상세 기능 명세 (Feature Specs)
+
+### 4.1. 온보딩 (Landing Page)
+
+  * **User Flow:** 메인 접속 -\> "방 만들기(강사)" or "입장 코드 입력(학생)" -\> 닉네임 설정 -\> 대시보드 진입.
+  * **Tech Spec:**
+      * `localStorage`에 `userId`를 생성하여 저장 (재접속 시 유지).
+      * 입장 시 `participants` 테이블에 insert.
+
+### 4.2. 라이브 신호등 (Traffic Light Status)
+
+  * **UI:** 화면 우측 하단 고정(Sticky)된 플로팅 액션 버튼(FAB) 그룹.
+  * **Logic:**
+      * 학생이 🔴 버튼 클릭 -\> DB `status` 컬럼 업데이트.
+      * **Supabase Realtime**이 변경 감지 -\> 강사 화면의 파이 차트 즉시 업데이트.
+      * *Algorithm:* 최근 5분 내에 활동이 없는 유저는 통계에서 제외(Ghost 처리).
+
+### 4.3. 집중력 불시 점검 (Focus Check)
+
+  * **Trigger:** 강사가 "집중 확인" 버튼 클릭.
+  * **Action:**
+      * `rooms` 테이블의 특정 필드(event\_trigger)가 변경됨.
+      * 모든 접속자 화면에 `Full Screen Overlay` 모달 등장.
+      * "3초 안에 클릭하세요\!" 카운트다운.
+  * **Feedback:** 성공 시 폭죽 애니메이션(Framer Motion), 실패 시 "놓쳤어요 ㅠㅠ" 표시.
+
+### 4.4. 익명 질문 보드 (Live Board)
+
+  * **UI:** Masonry Layout (벽돌 쌓기 형태) 또는 Grid 형태의 포스트잇 리스트.
+  * **Interaction:**
+      * 게시글 작성 시 엔터 치자마자 화면에 '툭' 하고 붙는 애니메이션.
+      * 좋아요 클릭 시 해당 카드가 살짝 커졌다 작아지는(Scale) 효과.
+
+## 5\. 예상 파일 구조 (File Tree)
+
+Cursor에게 이 구조대로 파일을 만들라고 하면 실수가 줄어듭니다.
+
+```text
+/app
+  /page.tsx            (랜딩: 방 생성/입장)
+  /[roomCode]          (강의실 메인)
+    /page.tsx
+    /layout.tsx
+    /_components
+      /TrafficLight.tsx  (신호등 컴포넌트)
+      /FocusModal.tsx    (집중 확인 모달)
+      /StickyBoard.tsx   (질문 보드)
+      /StatsChart.tsx    (강사용 통계)
+/lib
+  /supabase.ts         (Supabase 클라이언트 설정)
+  /store.ts            (Zustand 전역 상태 관리)
+  /hooks
+    /useRealtime.ts    (실시간 구독 커스텀 훅)
+```
+
+-----
+
+## 🚀 Cursor AI Composer용 마스터 프롬프트
+
+아래 내용을 복사해서 Cursor의 **Composer (Cmd + I)** 창에 붙여넣으세요. 이 프롬프트는 위 PRD 내용을 AI가 실행 가능한 명령어로 압축한 것입니다.
+
+```markdown
+# Role
+너는 15년 차 시니어 풀스택 개발자이자 UX 전문가야.
+우리는 Zoom 수업의 낮은 참여도를 해결하기 위한 실시간 웹 서비스 'Class-Sync'를 만들 거야.
+
+# Tech Stack
+- Frontend: Next.js 14 (App Router), TypeScript, Tailwind CSS
+- UI Library: Shadcn UI (필요한 컴포넌트는 즉시 설치 명령어를 제안해줘)
+- Backend: Supabase (Database, Realtime)
+- State: Zustand
+- Motion: Framer Motion (애니메이션 필수)
+
+# Project Scope & Features
+1. **Onboarding**: 로그인 없음. 닉네임과 방 코드로 입장. (User ID는 uuid 생성 후 로컬스토리지 저장)
+2. **Real-time Traffic Light**: 학생들의 이해도(Red/Yellow/Green)를 실시간 파이 차트로 시각화.
+3. **Focus Check**: 강사가 버튼을 누르면 모든 학생 화면에 5초 카운트다운 모달 팝업 -> 클릭 유도.
+4. **Q&A Board**: 익명으로 포스트잇을 붙이고 좋아요를 누르는 실시간 게시판.
+
+# Database Schema (Supabase)
+(위 PRD의 3. 데이터베이스 스키마 SQL 내용을 여기에 붙여넣었다고 가정하고 참고해)
+- rooms, participants, stickies 테이블을 기준으로 타입을 정의해줘.
+
+# Task
+지금부터 단계별로 코드를 작성할 거야.
+
+**Step 1. 기본 세팅**
+- Next.js 프로젝트 구조를 잡고, Tailwind와 Shadcn UI를 초기화하는 명령어를 알려줘.
+- `lib/supabase.ts`와 `types/database.ts`를 작성해줘.
+
+**Step 2. 메인 로직 구현**
+- `app/page.tsx` (랜딩)와 `app/[roomCode]/page.tsx` (대시보드)의 기본 레이아웃을 잡아줘.
+- 특히 `useRealtime` 커스텀 훅을 만들어서 participants 테이블의 변경 사항을 실시간으로 구독하는 로직을 먼저 작성해줘.
+
+이 프로젝트는 '속도'와 '사용자 반응성'이 핵심이야. 코드를 작성할 때 이 점을 유의해서 가장 효율적인 방법을 제안해줘.
+```
+
+### 💡 기획자의 팁 (Cursor 사용법)
+
+1.  **Shadcn UI 활용:** Cursor가 코드를 짜다가 "Button 컴포넌트가 없습니다"라고 하면, 터미널에 `npx shadcn-ui@latest add button` 등을 입력하라고 시킬 겁니다. 그대로 따라 하시면 디자인이 완성된 예쁜 버튼이 생깁니다.
+2.  **Supabase 연동:** Cursor는 외부 DB를 직접 만들 수 없으므로, 직접 Supabase 웹사이트에 가서 프로젝트를 만들고 **API URL**과 **Anon Key**를 받아와 `.env.local` 파일에 넣어야 합니다. (이 부분은 Cursor에게 "Supabase 연동하려면 내가 뭘 해야 해?"라고 물어보면 자세히 알려줍니다.)
+---
