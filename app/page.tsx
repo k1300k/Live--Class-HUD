@@ -48,7 +48,7 @@ export default function HomePage() {
       const newRoomCode = generateRoomCode()
 
       // 방 생성
-      const { data: room, error: roomError } = await supabase
+      const { data: room, error: roomError } = await (supabase as any)
         .from('rooms')
         // @ts-ignore - Supabase 타입 추론 문제 (실제 실행 시에는 정상 작동)
         .insert({
@@ -63,7 +63,7 @@ export default function HomePage() {
       if (!room) throw new Error('방 생성에 실패했습니다.')
 
       // 강사를 참여자로 추가
-      const { error: participantError } = await supabase
+      const { error: participantError } = await (supabase as any)
         .from('participants')
         // @ts-ignore - Supabase 타입 추론 문제 (실제 실행 시에는 정상 작동)
         .insert({
@@ -115,7 +115,7 @@ export default function HomePage() {
       const upperRoomCode = roomCode.trim().toUpperCase()
 
       // 방 존재 여부 확인
-      const { data: room, error: roomError } = await supabase
+      const { data: room, error: roomError } = await (supabase as any)
         .from('rooms')
         .select()
         .eq('room_code', upperRoomCode)
@@ -128,7 +128,7 @@ export default function HomePage() {
       }
 
       // 참여자로 추가
-      const { error: participantError } = await supabase
+      const { error: participantError } = await (supabase as any)
         .from('participants')
         // @ts-ignore - Supabase 타입 추론 문제 (실제 실행 시에는 정상 작동)
         .insert({

@@ -22,7 +22,7 @@ export function TrafficLight({ participantId, currentStatus }: TrafficLightProps
     setStatus(newStatus)
 
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('participants')
         .update({ status: newStatus })
         .eq('id', participantId)
