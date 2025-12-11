@@ -29,7 +29,7 @@ export interface Sticky {
 
 export type StatusColor = 'green' | 'yellow' | 'red'
 
-export interface Database {
+export type Database = {
   public: {
     Tables: {
       rooms: {
@@ -48,6 +48,17 @@ export interface Database {
         Update: Partial<Omit<Sticky, 'id' | 'created_at'>>
       }
     }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
 }
-

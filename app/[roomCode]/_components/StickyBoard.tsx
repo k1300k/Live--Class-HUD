@@ -26,7 +26,7 @@ export function StickyBoard({ roomId }: StickyBoardProps) {
     setIsSubmitting(true)
 
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('stickies')
         .insert({
           room_id: roomId,
@@ -34,7 +34,7 @@ export function StickyBoard({ roomId }: StickyBoardProps) {
           category: 'question',
           x_position: 0,
           y_position: 0,
-        })
+        } as any)
 
       if (error) throw error
 
@@ -49,9 +49,9 @@ export function StickyBoard({ roomId }: StickyBoardProps) {
 
   const handleLike = async (stickyId: string, currentLikes: number) => {
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('stickies')
-        .update({ likes: currentLikes + 1 })
+        .update({ likes: currentLikes + 1 } as any)
         .eq('id', stickyId)
 
       if (error) throw error

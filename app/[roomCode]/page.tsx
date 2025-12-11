@@ -37,7 +37,7 @@ export default function RoomPage() {
 
       try {
         // 방 정보 가져오기
-        const { data: room, error: roomError } = await supabase
+        const { data: room, error: roomError } = await (supabase as any)
           .from('rooms')
           .select('*')
           .eq('room_code', roomCode.toUpperCase())
@@ -65,7 +65,7 @@ export default function RoomPage() {
 
         // 현재 사용자의 참여자 정보 가져오기
         if (nickname) {
-          const { data: participant } = await supabase
+          const { data: participant } = await (supabase as any)
             .from('participants')
             .select('*')
             .eq('room_id', room.id)
@@ -112,7 +112,7 @@ export default function RoomPage() {
     if (!roomId || !isHost) return
 
     try {
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('rooms')
         .update({ event_trigger: 'focus_check' })
         .eq('id', roomId)
@@ -124,7 +124,7 @@ export default function RoomPage() {
 
       // 이벤트 트리거 초기화 (다음 이벤트를 위해)
       setTimeout(async () => {
-        await supabase
+        await (supabase as any)
           .from('rooms')
           .update({ event_trigger: null })
           .eq('id', roomId)
@@ -141,7 +141,7 @@ export default function RoomPage() {
     if (!participantId) return
 
     try {
-      const { data: participant } = await supabase
+      const { data: participant } = await (supabase as any)
         .from('participants')
         .select('focus_score')
         .eq('id', participantId)
@@ -152,7 +152,7 @@ export default function RoomPage() {
           ? Math.min(100, participant.focus_score + 5)
           : Math.max(0, participant.focus_score - 10)
 
-        await supabase
+        await (supabase as any)
           .from('participants')
           .update({ focus_score: newScore })
           .eq('id', participantId)
@@ -174,7 +174,7 @@ export default function RoomPage() {
   const handleLeave = async () => {
     try {
       if (participantId) {
-        await supabase.from('participants').delete().eq('id', participantId)
+        await (supabase as any).from('participants').delete().eq('id', participantId)
       }
     } catch (err) {
       console.error('Failed to remove participant:', err)

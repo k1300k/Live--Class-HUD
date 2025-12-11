@@ -17,7 +17,7 @@ export function useParticipantsRealtime(roomId: string) {
 
     const setupSubscription = async () => {
       // 초기 데이터 로드
-      const { data: initialData } = await supabase
+      const { data: initialData } = await (supabase as any)
         .from('participants')
         .select('*')
         .eq('room_id', roomId)
@@ -92,7 +92,7 @@ export function useStickiesRealtime(roomId: string) {
 
     const setupSubscription = async () => {
       // 초기 데이터 로드
-      const { data: initialData } = await supabase
+      const { data: initialData } = await (supabase as any)
         .from('stickies')
         .select('*')
         .eq('room_id', roomId)

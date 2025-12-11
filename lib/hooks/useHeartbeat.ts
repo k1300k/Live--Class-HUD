@@ -11,7 +11,7 @@ export function useHeartbeat(participantId: string | null, intervalMs: number = 
     if (!participantId) return
 
     const sendHeartbeat = async () => {
-      await supabase
+      await (supabase as any)
         .from('participants')
         .update({ last_heartbeat: new Date().toISOString() })
         .eq('id', participantId)
